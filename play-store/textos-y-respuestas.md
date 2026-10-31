@@ -21,7 +21,7 @@ Todo lo de aquí se copia y pega en Play Console. Todo está completo; solo revi
 Parte de Personal es una herramienta para elaborar el parte diario de disponibilidad de personal de forma rápida y clara.
 
 Con ella puede:
-• Registrar la fuerza efectiva de su unidad (OF, SUB, PT/PP, AXP).
+• Registrar la fuerza efectiva de su unidad (OF, SUB/MNE, PT/PP, AXP).
 • Anotar las novedades por categoría (comisión, excusado de servicio, franquicia, permiso, vacaciones, servicios, retardado, horario flexible y otros) con el nombre de cada funcionario.
 • Ver al instante cuántos funcionarios quedan disponibles: fuerza efectiva menos novedades.
 • Recibir los partes de otras unidades en tiempo real mediante un código QR válido por 2 horas, y aprobar o rechazar cada uno antes de que se sume al consolidado.

@@ -801,6 +801,38 @@ body {
   width: 100%;
 }
 
+/* === MODO SIN INTERNET (aviso arriba del formulario) === */
+.aviso-offline {
+  background: #fff8e1;
+  border: 2px solid var(--color-primary-dark);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.aviso-offline__texto {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-primary-dark);
+  text-align: center;
+  margin: 0 0 10px;
+}
+
+/* Dos botones lado a lado: el primero NO ocupa toda la fila (a diferencia de .button-group normal) */
+.button-group--par {
+  margin: 0;
+}
+
+.button-group--par > :first-child {
+  grid-column: auto;
+}
+
+.button-group--par .btn {
+  font-size: 15px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
 /* === AVISOS === */
 .aviso-error {
   background: #fde7e5;

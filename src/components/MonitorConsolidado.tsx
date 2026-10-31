@@ -38,7 +38,7 @@ export function MonitorConsolidado({ ef, novedades }: Props) {
             <td className="val-nov">{novedades.of}</td>
           </tr>
           <tr>
-            <td>SUB</td>
+            <td>SUB/MNE</td>
             <td className="val-ef">{ef.sub}</td>
             <td className="val-form">{disponible.sub}</td>
             <td className="val-nov">{novedades.sub}</td>

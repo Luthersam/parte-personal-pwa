@@ -10,7 +10,9 @@ import { useBotonAtras } from './atras';
 import { URL_PRIVACIDAD } from './nativo';
 import { EscanerModal } from './EscanerModal';
 import { EnvioSinInternet } from './EnvioSinInternet';
-import { ColectaSinInternetModal } from './ColectaSinInternetModal';
+import { useRecepcion } from './useRecepcion';
+import { AvisoSinInternet } from './AvisoSinInternet';
+import { useConexion } from './useConexion';
 import { EnvioUnidad } from './EnvioUnidad';
 import { yaInstalada, esAndroid, esIOS } from './instalar';
 import type { InstalarEvento } from './instalar';
@@ -36,13 +38,16 @@ function App() {
   const [partesHoy, setPartesHoy] = useState<ParteGeonumerico[]>([]);
   const [error, setError] = useState('');
   const [showReporte, setShowReporte] = useState(false);
-  const [showColecta, setShowColecta] = useState(false);
+  // Pantalla de recepción: por internet o sin internet (ambas comparten el mismo registro guardado)
+  const [colecta, setColecta] = useState<'internet' | 'sin' | null>(null);
+  const recepcion = useRecepcion();
   const [aviso, setAviso] = useState('');
   const [showEscaner, setShowEscaner] = useState(false);
   // Datos de conexión leídos del QR del coordinador: muestra el formulario de envío dentro de la app
   const [envio, setEnvio] = useState<{ peerId: string; token: string } | null>(null);
   const [showEnvioOffline, setShowEnvioOffline] = useState(false);
-  const [showColectaOffline, setShowColectaOffline] = useState(false);
+  const { estado: conexion, avisoPendiente, descartarAviso } = useConexion();
+  const [forzarOffline, setForzarOffline] = useState(false); // para usar el modo sin internet aunque haya conexión
   // Si la app no está instalada, la ventana de instalación se abre sola al entrar
   const [showInstalar, setShowInstalar] = useState(() => !yaInstalada());
   const [eventoInstalar, setEventoInstalar] = useState<InstalarEvento | null>(null);
@@ -171,6 +176,7 @@ function App() {
     // Se vacía la pantalla al instante; luego se borra de la base y se vuelve a leer para confirmar
     setPartesHoy([]);
     store.limpiar();
+    recepcion.limpiarHistorial();
     setError('');
     try {
       await borrarPartesHoy();
@@ -210,6 +216,28 @@ function App() {
 
         {error && <div className="aviso-error">{error}</div>}
 
+        {(conexion !== 'buena' || forzarOffline) && (
+          <div className="aviso-offline" role="region" aria-label="Modo sin internet">
+            <p className="aviso-offline__texto">
+              {conexion === 'sin'
+                ? 'Sin conexión: use los códigos QR.'
+                : conexion === 'inestable'
+                  ? 'Conexión inestable: puede usar los códigos QR.'
+                  : 'Modo sin internet'}
+            </p>
+            <div className="button-group button-group--par">
+              <button onClick={() => setColecta('sin')} className="btn btn--primary">
+                <Icono nombre="qr" />
+                RECIBIR SIN INTERNET
+              </button>
+              <button onClick={() => setShowEnvioOffline(true)} className="btn btn--primary">
+                <Icono nombre="escanear" />
+                ENVIAR SIN INTERNET
+              </button>
+            </div>
+          </div>
+        )}
+
         <FormularioDetallado
           unidadNombre={store.store.unidadNombre}
           elaboradoPor={store.store.elaboradoPor}
@@ -247,21 +275,29 @@ function App() {
           </button>
         </div>
         <div className="button-group" style={{ marginTop: '6px', gridTemplateColumns: '1fr' }}>
-          <button onClick={() => setShowColecta(true)} className="btn btn--primary">
+          <button onClick={() => setColecta('internet')} className="btn btn--primary">
             <Icono nombre="qr" />
             RECIBIR POR QR
           </button>
         </div>
-        <div className="button-group" style={{ marginTop: '0', gridTemplateColumns: '1fr 1fr' }}>
-          <button onClick={() => setShowColectaOffline(true)} className="btn btn--primary">
+        {recepcion.pendientes.length > 0 && !colecta && (
+          <button className="btn-link" onClick={() => setColecta('internet')}>
+            <Icono nombre="campana" />
+            {recepcion.pendientes.length} {recepcion.pendientes.length === 1 ? 'parte' : 'partes'} por aprobar: abrir recepción
+          </button>
+        )}
+        {conexion === 'buena' && !forzarOffline && (
+          <button
+            className="btn-link"
+            onClick={() => {
+              setForzarOffline(true);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
             <Icono nombre="qr" />
-            RECIBIR SIN INTERNET
+            ¿Sin conexión? Usar códigos QR sin internet
           </button>
-          <button onClick={() => setShowEnvioOffline(true)} className="btn btn--primary">
-            <Icono nombre="escanear" />
-            ENVIAR SIN INTERNET
-          </button>
-        </div>
+        )}
         {esAndroid() && (
           <div className="button-group" style={{ marginTop: '0', gridTemplateColumns: '1fr' }}>
             <button onClick={() => setShowEscaner(true)} className="btn btn--primary">
@@ -309,6 +345,21 @@ function App() {
         </p>
       </div>
 
+      {avisoPendiente && conexion !== 'buena' && (
+        <AvisoSinInternet
+          estado={conexion}
+          onCerrar={descartarAviso}
+          onEnviar={() => {
+            descartarAviso();
+            setShowEnvioOffline(true);
+          }}
+          onRecibir={() => {
+            descartarAviso();
+            setColecta('sin');
+          }}
+        />
+      )}
+
       {showEscaner && (
         <EscanerModal
           onLeido={(datos) => {
@@ -328,23 +379,16 @@ function App() {
         </div>
       )}
 
-      {showColectaOffline && (
-        <ColectaSinInternetModal
-          onAprobar={async (parte) => {
-            await guardarParte(parte);
-            await cargarPartesHoy();
-          }}
-          onClose={() => setShowColectaOffline(false)}
-        />
-      )}
-
-      {showColecta && (
+      {colecta && (
         <ColectaModal
+          recepcion={recepcion}
+          conexion={conexion}
+          modo={colecta}
           onAprobar={async (parte) => {
             await guardarParte(parte);
             await cargarPartesHoy();
           }}
-          onClose={() => setShowColecta(false)}
+          onClose={() => setColecta(null)}
         />
       )}
 
@@ -429,9 +473,9 @@ function ReporteModal({
     let texto = `*PARTE DE PERSONAL - ${unidadTitulo}*\n`;
     texto += `Fecha: ${fechaStr} ${horaStr}\n\n`;
     texto += `*RESUMEN GENERAL*\n`;
-    texto += `T. EFECTIVA:  OF ${ef.of} | SUB ${ef.sub} | PT/PP ${ef.pt} | AXP ${ef.axp}\n`;
-    texto += `T. NOVEDADES: OF ${nov.of} | SUB ${nov.sub} | PT/PP ${nov.pt} | AXP ${nov.axp}\n`;
-    texto += `T. DISPONIBLE: OF ${disp.of} | SUB ${disp.sub} | PT/PP ${disp.pt} | AXP ${disp.axp}\n`;
+    texto += `T. EFECTIVA:  OF ${ef.of} | SUB/MNE ${ef.sub} | PT/PP ${ef.pt} | AXP ${ef.axp}\n`;
+    texto += `T. NOVEDADES: OF ${nov.of} | SUB/MNE ${nov.sub} | PT/PP ${nov.pt} | AXP ${nov.axp}\n`;
+    texto += `T. DISPONIBLE: OF ${disp.of} | SUB/MNE ${disp.sub} | PT/PP ${disp.pt} | AXP ${disp.axp}\n`;
 
     if (categoriasConPersonal.length > 0) {
       texto += `\n*RELACIÓN DE PERSONAL POR NOVEDAD*\n`;
@@ -452,9 +496,9 @@ function ReporteModal({
         axp: parte.ef_axp - parte.nov_total_axp,
       };
       texto += `\n${parte.unidadNombre.toUpperCase()}\n`;
-      texto += `EF: OF ${parte.ef_of} SUB ${parte.ef_sub} PT/PP ${parte.ef_pt} AXP ${parte.ef_axp}\n`;
-      texto += `NOV: OF ${parte.nov_total_of} SUB ${parte.nov_total_sub} PT/PP ${parte.nov_total_pt} AXP ${parte.nov_total_axp}\n`;
-      texto += `DISP: OF ${dp.of} SUB ${dp.sub} PT/PP ${dp.pt} AXP ${dp.axp}\n`;
+      texto += `EF: OF ${parte.ef_of} SUB/MNE ${parte.ef_sub} PT/PP ${parte.ef_pt} AXP ${parte.ef_axp}\n`;
+      texto += `NOV: OF ${parte.nov_total_of} SUB/MNE ${parte.nov_total_sub} PT/PP ${parte.nov_total_pt} AXP ${parte.nov_total_axp}\n`;
+      texto += `DISP: OF ${dp.of} SUB/MNE ${dp.sub} PT/PP ${dp.pt} AXP ${dp.axp}\n`;
     }
 
     if (elaboradoPor) texto += `\n_Elaboró: ${elaboradoPor.toUpperCase()}_`;
@@ -546,7 +590,7 @@ function ReporteModal({
               <tr>
                 <th>CONCEPTO</th>
                 <th>OF</th>
-                <th>SUB</th>
+                <th>SUB/MNE</th>
                 <th>PT/PP</th>
                 <th>AXP</th>
               </tr>
@@ -602,7 +646,7 @@ function ReporteModal({
               <tr>
                 <th>CONCEPTO</th>
                 <th>OF</th>
-                <th>SUB</th>
+                <th>SUB/MNE</th>
                 <th>PT/PP</th>
                 <th>AXP</th>
               </tr>

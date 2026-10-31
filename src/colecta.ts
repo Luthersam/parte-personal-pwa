@@ -138,18 +138,21 @@ export interface Colecta {
 export function iniciarColecta(opts: {
   // Se resuelve cuando el coordinador aprueba o rechaza el envío
   onRecibido: (parte: ParteGeonumerico) => Promise<Decision>;
-  onEstado: (estado: 'abierta' | 'error' | 'cerrada', detalle?: string) => void;
+  onEstado: (estado: 'abierta' | 'reconectando' | 'error' | 'cerrada', detalle?: string) => void;
 }): Promise<Colecta> {
   const token = aleatorio(8);
   const peerId = `pp-${aleatorio(8)}`;
   const expiraEn = Date.now() + DURACION_MS;
   const peer = new Peer(peerId, opcionesPeer());
   let cerrada = false;
+  let abierta = false; // ya estuvo conectada al servicio alguna vez
+  let reconexion: ReturnType<typeof setTimeout> | undefined;
 
   const cerrar = () => {
     if (cerrada) return;
     cerrada = true;
     clearTimeout(timer);
+    clearTimeout(reconexion);
     peer.destroy();
     opts.onEstado('cerrada');
   };
@@ -182,19 +185,50 @@ export function iniciarColecta(opts: {
     });
   });
 
+  // Si se cae el internet, la recepción NO se cierra: se reintenta sola con el mismo identificador,
+  // así que el QR que ya se mostró sigue sirviendo cuando vuelve la conexión.
+  const reintentar = () => {
+    clearTimeout(reconexion);
+    reconexion = setTimeout(() => {
+      if (cerrada || peer.destroyed || !peer.disconnected) return;
+      try {
+        peer.reconnect();
+      } catch {
+        /* se vuelve a intentar */
+      }
+      reintentar();
+    }, 4000);
+  };
+
   return new Promise((resolve, reject) => {
+    let resuelta = false;
     peer.on('open', () => {
-      opts.onEstado('abierta');
-      const url = `${urlBase()}/?c=${peerId}&k=${token}`;
-      resolve({ url, expiraEn, cerrar });
+      abierta = true;
+      opts.onEstado('abierta'); // también se dispara al reconectar
+      if (!resuelta) {
+        resuelta = true;
+        const url = `${urlBase()}/?c=${peerId}&k=${token}`;
+        resolve({ url, expiraEn, cerrar });
+      }
     });
     peer.on('error', (err) => {
+      const deRed = ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type);
+      if (abierta && deRed) {
+        opts.onEstado('reconectando'); // caída de internet a mitad de la recepción
+        reintentar();
+        return;
+      }
       if (!cerrada) opts.onEstado('error', err.message);
-      reject(err);
+      if (!resuelta) {
+        resuelta = true;
+        peer.destroy();
+        reject(err);
+      }
     });
     peer.on('disconnected', () => {
-      // Reconectar al broker si se perdió la señal (las conexiones activas siguen)
-      if (!cerrada && !peer.destroyed) peer.reconnect();
+      if (cerrada || peer.destroyed) return;
+      if (abierta) opts.onEstado('reconectando');
+      reintentar();
     });
   });
 }

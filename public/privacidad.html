@@ -40,7 +40,7 @@
     </header>
 
     <main>
-      <p><strong>Última actualización:</strong> 24 de octubre de 2026</p>
+      <p><strong>Última actualización:</strong> 31 de octubre de 2026</p>
 
       <p class="nota">
         <strong>En pocas palabras:</strong> la aplicación guarda la información en su propio dispositivo, no
@@ -123,6 +123,15 @@
         <li>
           La versión web de la aplicación está alojada en Vercel, que puede registrar datos técnicos
           estándar de acceso (por ejemplo, la dirección IP) al cargar la página.
+        </li>
+        <li>
+          La aplicación comprueba de vez en cuando si hay conexión pidiendo un archivo pequeño a su propia página
+          pública (Vercel), para avisar cuando conviene usar el modo sin internet. No envía datos personales; el
+          servidor puede registrar la dirección IP como en cualquier visita a una página.
+        </li>
+        <li>
+          El <strong>modo sin internet</strong> (códigos QR entre celulares) no usa ninguna red: los datos pasan de
+          un celular a otro solo por la cámara y la pantalla.
         </li>
         <li>No se venden datos ni se usan para publicidad, análisis o perfiles.</li>
       </ul>

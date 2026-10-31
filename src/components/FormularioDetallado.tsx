@@ -103,7 +103,7 @@ export function FormularioDetallado({
         <div className="formulario__legend formulario__legend--static">1. FUERZA EFECTIVA</div>
         <div className="formulario__grid">
           <CajaDigito label="OF" value={ef.of} onChange={(v) => onEFChange('of', v)} />
-          <CajaDigito label="SUB" value={ef.sub} onChange={(v) => onEFChange('sub', v)} />
+          <CajaDigito label="SUB/MNE" value={ef.sub} onChange={(v) => onEFChange('sub', v)} />
           <CajaDigito label="PT/PP" value={ef.pt} onChange={(v) => onEFChange('pt', v)} />
           <CajaDigito label="AXP" value={ef.axp} onChange={(v) => onEFChange('axp', v)} />
         </div>
@@ -145,7 +145,7 @@ export function FormularioDetallado({
                     max={ef.of}
                   />
                   <CajaDigito
-                    label="SUB"
+                    label="SUB/MNE"
                     value={cuarteto.sub}
                     onChange={(v) => onNovedadChange(id, 'sub', v)}
                     max={ef.sub}
