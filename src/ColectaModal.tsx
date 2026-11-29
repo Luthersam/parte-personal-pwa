@@ -4,6 +4,7 @@ import { iniciarColecta, sanitizarParte } from './colecta';
 import type { Colecta, Decision } from './colecta';
 import type { NovedadesData, ParteGeonumerico } from './types';
 import { Icono } from './Icono';
+import { exportarQr } from './exportar';
 import { useBotonAtras } from './atras';
 import { esNativo } from './nativo';
 import { KeepAwake } from '@capacitor-community/keep-awake';
@@ -120,6 +121,8 @@ export function ColectaModal({
   onClose: () => void;
 }) {
   const [qr, setQr] = useState('');
+  const [exportando, setExportando] = useState(false);
+  const [errorExportar, setErrorExportar] = useState('');
   const [estado, setEstado] = useState<'iniciando' | 'abierta' | 'reconectando' | 'error' | 'cerrada'>('iniciando');
   const [detalle, setDetalle] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -206,6 +209,21 @@ export function ColectaModal({
       void KeepAwake.allowSleep();
     };
   }, []);
+
+  const exportar = async () => {
+    const c = colectaRef.current;
+    if (!c) return;
+    setExportando(true);
+    setErrorExportar('');
+    try {
+      await exportarQr(c.url, c.expiraEn);
+    } catch (err) {
+      console.error('Error exportando QR:', err);
+      setErrorExportar('No se pudo exportar el QR.');
+    } finally {
+      setExportando(false);
+    }
+  };
 
   const aprobar = async (parte: ParteGeonumerico) => {
     setOcupado(true);
@@ -417,6 +435,16 @@ export function ColectaModal({
               <p style={{ fontSize: 18, margin: '8px 0' }}>
                 Vence en <b>{formatoRestante(restante)}</b>
               </p>
+              <button
+                className="btn btn--primary"
+                style={{ width: '100%', marginBottom: 8 }}
+                disabled={exportando}
+                onClick={exportar}
+              >
+                <Icono nombre="imagen" />
+                {exportando ? 'GENERANDO...' : 'EXPORTAR QR'}
+              </button>
+              {errorExportar && <p style={{ color: '#b3261e', fontSize: 15, fontWeight: 700 }}>{errorExportar}</p>}
               <p style={{ fontSize: 14, color: '#444', margin: 0 }}>
                 Mantenga esta pantalla abierta mientras las unidades envían.
               </p>

@@ -20,6 +20,7 @@ import { useParteStore } from './useParteStore';
 import { obtenerPartesHoy, guardarParte, borrarPartesHoy, initDB, obtenerPartePorUnidad } from './db';
 import type { ParteGeonumerico, Cuarteto, NovedadesData } from './types';
 import { Icono } from './Icono';
+import { exportarImagen } from './exportar';
 
 const CATEGORIAS_LABELS = [
   'COMISIÓN',
@@ -32,6 +33,45 @@ const CATEGORIAS_LABELS = [
   'HORARIO FLEXIBLE',
   'OTROS',
 ];
+
+// Orden y nombre de las categorías en el resumen general del reporte
+const CATEGORIAS_RESUMEN: [clave: string, titulo: string][] = [
+  ['COMISIÓN', 'COMISIÓN'],
+  ['EXCUSADO SERVICIO', 'EXCUSADO DE SERVICIO'],
+  ['FRANQUICIA', 'FRANQUICIA'],
+  ['PERMISO', 'PERMISO'],
+  ['VACACIONES', 'VACACIONES'],
+  ['RETARDADO', 'RETARDADO'],
+  ['HORARIO FLEXIBLE', 'HORARIO FLEXIBLE'],
+  ['SERVICIOS', 'SERVICIOS'],
+  ['OTROS', 'OTROS'],
+];
+
+// Suma las cifras de cada categoría en todos los partes del día
+function novedadesPorCategoria(partes: ParteGeonumerico[]) {
+  const sumas: Record<string, Cuarteto> = {};
+  for (const [clave] of CATEGORIAS_RESUMEN) sumas[clave] = { of: 0, sub: 0, pt: 0, axp: 0 };
+  for (const parte of partes) {
+    try {
+      const novedades: NovedadesData = JSON.parse(parte.novedadesJSON || '{}');
+      for (const [categoria, data] of Object.entries(novedades)) {
+        const suma = sumas[categoria];
+        if (!suma) continue;
+        suma.of += data.of || 0;
+        suma.sub += data.sub || 0;
+        suma.pt += data.pt || 0;
+        suma.axp += data.axp || 0;
+      }
+    } catch {
+      // parte con JSON inválido: no aporta al desglose
+    }
+  }
+  // SERVICIOS solo aparece si tiene cifras, para que el desglose siempre cuadre con el total
+  return CATEGORIAS_RESUMEN.filter(([clave]) => {
+    const c = sumas[clave];
+    return clave !== 'SERVICIOS' || c.of + c.sub + c.pt + c.axp > 0;
+  }).map(([clave, titulo]) => ({ titulo, ...sumas[clave] }));
+}
 
 function App() {
   const store = useParteStore();
@@ -465,6 +505,8 @@ function ReporteModal({
     (c) => relacionPersonal[c] && relacionPersonal[c].length > 0
   );
 
+  const porCategoria = novedadesPorCategoria(partesHoy);
+
   const compartirTexto = () => {
     const ef = consolidado.ef;
     const nov = consolidado.novedades;
@@ -473,9 +515,11 @@ function ReporteModal({
     let texto = `*PARTE DE PERSONAL - ${unidadTitulo}*\n`;
     texto += `Fecha: ${fechaStr} ${horaStr}\n\n`;
     texto += `*RESUMEN GENERAL*\n`;
-    texto += `T. EFECTIVA:  OF ${ef.of} | SUB/MNE ${ef.sub} | PT/PP ${ef.pt} | AXP ${ef.axp}\n`;
-    texto += `T. NOVEDADES: OF ${nov.of} | SUB/MNE ${nov.sub} | PT/PP ${nov.pt} | AXP ${nov.axp}\n`;
-    texto += `T. DISPONIBLE: OF ${disp.of} | SUB/MNE ${disp.sub} | PT/PP ${disp.pt} | AXP ${disp.axp}\n`;
+    const linea = (c: Cuarteto) => `OF ${c.of} | SUB/MNE ${c.sub} | PT/PP ${c.pt} | AXP ${c.axp}`;
+    texto += `T. FUERZA EFECTIVA: ${linea(ef)}\n\n`;
+    texto += `T. NOVEDADES: ${linea(nov)}\n`;
+    for (const c of porCategoria) texto += `• ${c.titulo}: ${linea(c)}\n`;
+    texto += `\nT. DISPONIBLE: ${linea(disp)}\n`;
 
     if (categoriasConPersonal.length > 0) {
       texto += `\n*RELACIÓN DE PERSONAL POR NOVEDAD*\n`;
@@ -517,36 +561,11 @@ function ReporteModal({
         logging: false,
       });
 
-      canvas.toBlob(async (blob) => {
-        try {
-          if (!blob) return;
-          const file = new File([blob], 'reporte-parte-personal.png', { type: 'image/png' });
-
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: `Parte de Personal - ${padreInput || 'CONSOLIDADO'}`,
-            });
-          } else {
-            // Fallback: descargar la imagen
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'reporte-parte-personal.png';
-            a.click();
-            URL.revokeObjectURL(url);
-          }
-        } catch (err) {
-          // AbortError = el usuario canceló el diálogo de compartir
-          if (!(err instanceof DOMException && err.name === 'AbortError')) {
-            console.error('Error compartiendo imagen:', err);
-          }
-        } finally {
-          setCompartiendo(false);
-        }
-      }, 'image/png');
+      await exportarImagen(canvas, 'reporte-parte-personal.png', `Parte de Personal - ${padreInput || 'CONSOLIDADO'}`);
     } catch (err) {
-      console.error('Error generando imagen:', err);
+      console.error('Error compartiendo imagen:', err);
+      alert('No se pudo exportar la imagen del reporte.');
+    } finally {
       setCompartiendo(false);
     }
   };
@@ -603,13 +622,22 @@ function ReporteModal({
                 <td>{consolidado.ef.pt}</td>
                 <td>{consolidado.ef.axp}</td>
               </tr>
-              <tr>
+              <tr className="row-novedades">
                 <td>T. NOVEDADES</td>
                 <td>{consolidado.novedades.of}</td>
                 <td>{consolidado.novedades.sub}</td>
                 <td>{consolidado.novedades.pt}</td>
                 <td>{consolidado.novedades.axp}</td>
               </tr>
+              {porCategoria.map((c) => (
+                <tr key={c.titulo} className="row-categoria">
+                  <td>{c.titulo}</td>
+                  <td>{c.of}</td>
+                  <td>{c.sub}</td>
+                  <td>{c.pt}</td>
+                  <td>{c.axp}</td>
+                </tr>
+              ))}
               <tr className="row-disponible">
                 <td>T. DISPONIBLE</td>
                 <td>{disp.of}</td>

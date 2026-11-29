@@ -1064,6 +1064,20 @@ body {
 }
 
 /* Relación de personal */
+.reporte-tabla-resumen tr.row-novedades td {
+  font-weight: 800;
+  border-top: 2px solid #c8a000;
+}
+
+.reporte-tabla-resumen tr.row-categoria td {
+  font-weight: 500;
+  font-size: 0.9em;
+}
+
+.reporte-tabla-resumen tr.row-categoria td:first-child {
+  padding-left: 14px;
+}
+
 .reporte-relacion-categoria {
   margin-bottom: 12px;
 }
