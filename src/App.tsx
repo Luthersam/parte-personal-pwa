@@ -542,6 +542,7 @@ function ReporteModal({
       texto += `\n${parte.unidadNombre.toUpperCase()}\n`;
       texto += `EF: OF ${parte.ef_of} SUB/MNE ${parte.ef_sub} PT/PP ${parte.ef_pt} AXP ${parte.ef_axp}\n`;
       texto += `NOV: OF ${parte.nov_total_of} SUB/MNE ${parte.nov_total_sub} PT/PP ${parte.nov_total_pt} AXP ${parte.nov_total_axp}\n`;
+      for (const c of novedadesPorCategoria([parte])) texto += `• ${c.titulo}: ${linea(c)}\n`;
       texto += `DISP: OF ${dp.of} SUB/MNE ${dp.sub} PT/PP ${dp.pt} AXP ${dp.axp}\n`;
     }
 
@@ -701,13 +702,22 @@ function ReporteModal({
                       <td>{parte.ef_pt}</td>
                       <td>{parte.ef_axp}</td>
                     </tr>
-                    <tr>
+                    <tr className="row-novedades">
                       <td>NOVEDADES</td>
                       <td>{parte.nov_total_of}</td>
                       <td>{parte.nov_total_sub}</td>
                       <td>{parte.nov_total_pt}</td>
                       <td>{parte.nov_total_axp}</td>
                     </tr>
+                    {novedadesPorCategoria([parte]).map((c) => (
+                      <tr key={c.titulo} className="row-categoria">
+                        <td>{c.titulo}</td>
+                        <td>{c.of}</td>
+                        <td>{c.sub}</td>
+                        <td>{c.pt}</td>
+                        <td>{c.axp}</td>
+                      </tr>
+                    ))}
                     <tr className="row-disponible-desglose">
                       <td>DISPONIBLE</td>
                       <td>{dispParte.of}</td>

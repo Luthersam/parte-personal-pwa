@@ -1162,6 +1162,20 @@ body {
   font-size: 12px;
 }
 
+.reporte-tabla-desglose tr.row-novedades td {
+  font-weight: 800;
+}
+
+.reporte-tabla-desglose tr.row-categoria td {
+  font-weight: 500;
+  font-size: 0.9em;
+}
+
+.reporte-tabla-desglose tr.row-categoria td:first-child {
+  padding-left: 14px;
+  font-weight: 500;
+}
+
 .reporte-tabla-desglose tr.row-disponible-desglose {
   background: #eaeaea;
   font-weight: 800;
