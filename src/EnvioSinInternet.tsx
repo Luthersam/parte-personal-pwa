@@ -87,7 +87,7 @@ export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
       <div className="app">
         <div className="app__header">
           <h1>PARTE DE PERSONAL</h1>
-          <p>Envío sin internet</p>
+          <p>Envío al coordinador, sin internet</p>
         </div>
         <div className="app__content" style={{ textAlign: 'center', paddingTop: 40 }}>
           <Icono nombre="circuloOk" size={72} className="icono--ok" />
@@ -106,11 +106,15 @@ export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
     <div className="app">
       <div className="app__header">
         <h1>PARTE DE PERSONAL</h1>
-        <p>Envío sin internet</p>
+        <p>Envío al coordinador, sin internet</p>
       </div>
       <div className="app__content">
         {paso === 'formulario' && (
           <>
+            <button className="btn-link" style={{ marginTop: 0 }} onClick={onVolver}>
+              <Icono nombre="atras" />
+              Volver al inicio
+            </button>
             <MonitorEnVivo ef={store.store.ef} novedades={store.obtenerTotales().novedades} />
             {error && <div className="aviso-error">{error}</div>}
             <FormularioDetallado
@@ -141,6 +145,13 @@ export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
               </button>
             </div>
           </>
+        )}
+
+        {paso === 'codigos' && (
+          <button className="btn-link" style={{ marginTop: 0 }} onClick={() => setPaso('formulario')}>
+            <Icono nombre="atras" />
+            Corregir el parte
+          </button>
         )}
 
         {paso === 'codigos' && (

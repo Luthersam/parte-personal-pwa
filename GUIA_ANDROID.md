@@ -2,7 +2,7 @@
 
 La app de Android es la misma aplicación web, empaquetada con **Capacitor**. Los archivos de la
 app van **dentro** del APK/AAB (no carga la web en línea), así que abre rápido y no depende de
-Vercel para arrancar. Sigue necesitando internet para recibir y enviar partes por QR.
+Vercel para arrancar. Los partes se transmiten por códigos QR, sin internet.
 
 ## Datos de la app
 
@@ -23,8 +23,6 @@ Vercel para arrancar. Sigue necesitando internet para recibir y enviar partes po
 - Escáner de QR dentro de la app (cámara).
 - La pantalla se mantiene encendida mientras recibes partes por QR.
 - El botón "atrás" de Android cierra la ventana abierta; sin ventanas, sale de la app.
-- El QR que genera el coordinador apunta a `https://parte-personal-pwa.vercel.app` (constante
-  `URL_PUBLICA` en `src/nativo.ts`), para que lo abran también iPhone y otros celulares.
 - No muestra el aviso de "instalar" ni usa service worker.
 - Las copias de seguridad de Android están desactivadas (`allowBackup=false`), para que los
   datos del personal no se suban a la nube de Google.

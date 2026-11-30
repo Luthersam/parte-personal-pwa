@@ -8,13 +8,9 @@ import { ColectaModal } from './ColectaModal';
 import { InstalarModal } from './InstalarModal';
 import { useBotonAtras } from './atras';
 import { URL_PRIVACIDAD } from './nativo';
-import { EscanerModal } from './EscanerModal';
 import { EnvioSinInternet } from './EnvioSinInternet';
 import { useRecepcion } from './useRecepcion';
-import { AvisoSinInternet } from './AvisoSinInternet';
-import { useConexion } from './useConexion';
-import { EnvioUnidad } from './EnvioUnidad';
-import { yaInstalada, esAndroid, esIOS } from './instalar';
+import { yaInstalada } from './instalar';
 import type { InstalarEvento } from './instalar';
 import { useParteStore } from './useParteStore';
 import { obtenerPartesHoy, guardarParte, borrarPartesHoy, initDB, obtenerPartePorUnidad } from './db';
@@ -47,6 +43,9 @@ const CATEGORIAS_RESUMEN: [clave: string, titulo: string][] = [
   ['OTROS', 'OTROS'],
 ];
 
+// Cifras en el orden OF-SUB-PT-AXP, p. ej. 1-4-7-0
+const cifras = (c: Cuarteto) => `${c.of}-${c.sub}-${c.pt}-${c.axp}`;
+
 // Suma las cifras de cada categoría en todos los partes del día
 function novedadesPorCategoria(partes: ParteGeonumerico[]) {
   const sumas: Record<string, Cuarteto> = {};
@@ -78,16 +77,10 @@ function App() {
   const [partesHoy, setPartesHoy] = useState<ParteGeonumerico[]>([]);
   const [error, setError] = useState('');
   const [showReporte, setShowReporte] = useState(false);
-  // Pantalla de recepción: por internet o sin internet (ambas comparten el mismo registro guardado)
-  const [colecta, setColecta] = useState<'internet' | 'sin' | null>(null);
+  const [colecta, setColecta] = useState(false); // pantalla de recepción
   const recepcion = useRecepcion();
   const [aviso, setAviso] = useState('');
-  const [showEscaner, setShowEscaner] = useState(false);
-  // Datos de conexión leídos del QR del coordinador: muestra el formulario de envío dentro de la app
-  const [envio, setEnvio] = useState<{ peerId: string; token: string } | null>(null);
-  const [showEnvioOffline, setShowEnvioOffline] = useState(false);
-  const { estado: conexion, avisoPendiente, descartarAviso } = useConexion();
-  const [forzarOffline, setForzarOffline] = useState(false); // para usar el modo sin internet aunque haya conexión
+  const [showEnvio, setShowEnvio] = useState(false);
   // Si la app no está instalada, la ventana de instalación se abre sola al entrar
   const [showInstalar, setShowInstalar] = useState(() => !yaInstalada());
   const [eventoInstalar, setEventoInstalar] = useState<InstalarEvento | null>(null);
@@ -237,12 +230,8 @@ function App() {
   const consolidado = totalesConsolidado();
   const totales = store.obtenerTotales();
 
-  if (envio) {
-    return <EnvioUnidad peerId={envio.peerId} token={envio.token} onVolver={() => setEnvio(null)} />;
-  }
-
-  if (showEnvioOffline) {
-    return <EnvioSinInternet onVolver={() => setShowEnvioOffline(false)} />;
+  if (showEnvio) {
+    return <EnvioSinInternet onVolver={() => setShowEnvio(false)} />;
   }
 
   return (
@@ -255,28 +244,6 @@ function App() {
         <MonitorEnVivo ef={store.store.ef} novedades={totales.novedades} />
 
         {error && <div className="aviso-error">{error}</div>}
-
-        {(conexion !== 'buena' || forzarOffline) && (
-          <div className="aviso-offline" role="region" aria-label="Modo sin internet">
-            <p className="aviso-offline__texto">
-              {conexion === 'sin'
-                ? 'Sin conexión: use los códigos QR.'
-                : conexion === 'inestable'
-                  ? 'Conexión inestable: puede usar los códigos QR.'
-                  : 'Modo sin internet'}
-            </p>
-            <div className="button-group button-group--par">
-              <button onClick={() => setColecta('sin')} className="btn btn--primary">
-                <Icono nombre="qr" />
-                RECIBIR SIN INTERNET
-              </button>
-              <button onClick={() => setShowEnvioOffline(true)} className="btn btn--primary">
-                <Icono nombre="escanear" />
-                ENVIAR SIN INTERNET
-              </button>
-            </div>
-          </div>
-        )}
 
         <FormularioDetallado
           unidadNombre={store.store.unidadNombre}
@@ -314,42 +281,21 @@ function App() {
             LIMPIAR
           </button>
         </div>
-        <div className="button-group" style={{ marginTop: '6px', gridTemplateColumns: '1fr' }}>
-          <button onClick={() => setColecta('internet')} className="btn btn--primary">
+        <div className="button-group button-group--par" style={{ marginTop: '6px' }}>
+          <button onClick={() => setColecta(true)} className="btn btn--primary">
             <Icono nombre="qr" />
-            RECIBIR POR QR
+            RECIBIR PARTES
+          </button>
+          <button onClick={() => setShowEnvio(true)} className="btn btn--primary">
+            <Icono nombre="escanear" />
+            ENVIAR MI PARTE
           </button>
         </div>
         {recepcion.pendientes.length > 0 && !colecta && (
-          <button className="btn-link" onClick={() => setColecta('internet')}>
+          <button className="btn-link" onClick={() => setColecta(true)}>
             <Icono nombre="campana" />
             {recepcion.pendientes.length} {recepcion.pendientes.length === 1 ? 'parte' : 'partes'} por aprobar: abrir recepción
           </button>
-        )}
-        {conexion === 'buena' && !forzarOffline && (
-          <button
-            className="btn-link"
-            onClick={() => {
-              setForzarOffline(true);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          >
-            <Icono nombre="qr" />
-            ¿Sin conexión? Usar códigos QR sin internet
-          </button>
-        )}
-        {esAndroid() && (
-          <div className="button-group" style={{ marginTop: '0', gridTemplateColumns: '1fr' }}>
-            <button onClick={() => setShowEscaner(true)} className="btn btn--primary">
-              <Icono nombre="escanear" />
-              ENVIAR MI PARTE (ESCANEAR QR)
-            </button>
-          </div>
-        )}
-        {esIOS() && (
-          <p className="nota">
-            Para enviar su parte: escanee el QR del coordinador con la cámara del iPhone o iPad. Se abrirá en Safari.
-          </p>
         )}
 
         {partesHoy.length > 0 && (
@@ -385,31 +331,6 @@ function App() {
         </p>
       </div>
 
-      {avisoPendiente && conexion !== 'buena' && (
-        <AvisoSinInternet
-          estado={conexion}
-          onCerrar={descartarAviso}
-          onEnviar={() => {
-            descartarAviso();
-            setShowEnvioOffline(true);
-          }}
-          onRecibir={() => {
-            descartarAviso();
-            setColecta('sin');
-          }}
-        />
-      )}
-
-      {showEscaner && (
-        <EscanerModal
-          onLeido={(datos) => {
-            setShowEscaner(false);
-            setEnvio(datos);
-          }}
-          onClose={() => setShowEscaner(false)}
-        />
-      )}
-
       {showInstalar && <InstalarModal evento={eventoInstalar} onClose={() => setShowInstalar(false)} />}
 
       {aviso && (
@@ -422,13 +343,11 @@ function App() {
       {colecta && (
         <ColectaModal
           recepcion={recepcion}
-          conexion={conexion}
-          modo={colecta}
           onAprobar={async (parte) => {
             await guardarParte(parte);
             await cargarPartesHoy();
           }}
-          onClose={() => setColecta(null)}
+          onClose={() => setColecta(false)}
         />
       )}
 
@@ -518,7 +437,7 @@ function ReporteModal({
     const linea = (c: Cuarteto) => `OF ${c.of} | SUB/MNE ${c.sub} | PT/PP ${c.pt} | AXP ${c.axp}`;
     texto += `T. FUERZA EFECTIVA: ${linea(ef)}\n\n`;
     texto += `T. NOVEDADES: ${linea(nov)}\n`;
-    for (const c of porCategoria) texto += `• ${c.titulo}: ${linea(c)}\n`;
+    for (const c of porCategoria) texto += `${c.titulo}: ${cifras(c)}\n`;
     texto += `\nT. DISPONIBLE: ${linea(disp)}\n`;
 
     if (categoriasConPersonal.length > 0) {
@@ -542,7 +461,7 @@ function ReporteModal({
       texto += `\n${parte.unidadNombre.toUpperCase()}\n`;
       texto += `EF: OF ${parte.ef_of} SUB/MNE ${parte.ef_sub} PT/PP ${parte.ef_pt} AXP ${parte.ef_axp}\n`;
       texto += `NOV: OF ${parte.nov_total_of} SUB/MNE ${parte.nov_total_sub} PT/PP ${parte.nov_total_pt} AXP ${parte.nov_total_axp}\n`;
-      for (const c of novedadesPorCategoria([parte])) texto += `• ${c.titulo}: ${linea(c)}\n`;
+      for (const c of novedadesPorCategoria([parte])) texto += `${c.titulo}: ${cifras(c)}\n`;
       texto += `DISP: OF ${dp.of} SUB/MNE ${dp.sub} PT/PP ${dp.pt} AXP ${dp.axp}\n`;
     }
 
@@ -632,11 +551,9 @@ function ReporteModal({
               </tr>
               {porCategoria.map((c) => (
                 <tr key={c.titulo} className="row-categoria">
-                  <td>{c.titulo}</td>
-                  <td>{c.of}</td>
-                  <td>{c.sub}</td>
-                  <td>{c.pt}</td>
-                  <td>{c.axp}</td>
+                  <td colSpan={5}>
+                    {c.titulo}: <b>{cifras(c)}</b>
+                  </td>
                 </tr>
               ))}
               <tr className="row-disponible">
@@ -711,11 +628,9 @@ function ReporteModal({
                     </tr>
                     {novedadesPorCategoria([parte]).map((c) => (
                       <tr key={c.titulo} className="row-categoria">
-                        <td>{c.titulo}</td>
-                        <td>{c.of}</td>
-                        <td>{c.sub}</td>
-                        <td>{c.pt}</td>
-                        <td>{c.axp}</td>
+                        <td colSpan={5}>
+                          {c.titulo}: <b>{cifras(c)}</b>
+                        </td>
                       </tr>
                     ))}
                     <tr className="row-disponible-desglose">

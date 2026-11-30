@@ -1,26 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
-import { iniciarColecta, sanitizarParte } from './colecta';
-import type { Colecta, Decision } from './colecta';
-import type { NovedadesData, ParteGeonumerico } from './types';
-import { Icono } from './Icono';
-import { exportarQr } from './exportar';
-import { useBotonAtras } from './atras';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizarParte } from './parte';
 import { esNativo } from './nativo';
 import { KeepAwake } from '@capacitor-community/keep-awake';
+import type { NovedadesData, ParteGeonumerico } from './types';
+import { Icono } from './Icono';
+import { useBotonAtras } from './atras';
 import { codificarMensaje, Ensamblador } from './qrSinInternet';
 import { MostrarCodigos } from './MostrarCodigos';
 import { ScannerCodigos } from './ScannerCodigos';
 import type { Recepcion } from './useRecepcion';
-import type { EstadoConexion } from './useConexion';
-
-function formatoRestante(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = s % 60;
-  return `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-}
 
 function novedadesDe(parte: ParteGeonumerico): NovedadesData {
   try {
@@ -110,96 +98,37 @@ export function TarjetaPendiente({
 export function ColectaModal({
   recepcion,
   onAprobar,
-  conexion,
-  modo,
   onClose,
 }: {
   recepcion: Recepcion;
   onAprobar: (parte: ParteGeonumerico) => Promise<void>;
-  conexion: EstadoConexion;
-  modo: 'internet' | 'sin';
   onClose: () => void;
 }) {
-  const [qr, setQr] = useState('');
-  const [exportando, setExportando] = useState(false);
-  const [errorExportar, setErrorExportar] = useState('');
-  const [estado, setEstado] = useState<'iniciando' | 'abierta' | 'reconectando' | 'error' | 'cerrada'>('iniciando');
-  const [detalle, setDetalle] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState('');
-  const [restante, setRestante] = useState(0);
   const [nuevo, setNuevo] = useState('');
   const [confirmando, setConfirmando] = useState(false);
-  const [cerrando, setCerrando] = useState(false);
-  const [escaneando, setEscaneando] = useState(modo === 'sin');
+  const [escaneando, setEscaneando] = useState(true);
   const [progreso, setProgreso] = useState('');
-  const colectaRef = useRef<Colecta | null>(null);
   const ensamblador = useRef(new Ensamblador());
-  const vivo = useRef(true);
 
   const { pendientes, aprobadas, rechazadas, confirmaciones } = recepcion;
   const confirmacionActual = confirmaciones[0];
 
-  // Abre (o vuelve a abrir) la recepción por internet. No bloquea nada: si falla, queda el escáner.
-  const iniciar = useCallback(() => {
-    if (colectaRef.current) return; // ya hay una abierta
-    iniciarColecta({
-      onRecibido: (parte) =>
-        new Promise<Decision>((resolve) => {
-          recepcion.recibir(parte, { tipo: 'internet', responder: resolve });
-          setNuevo(`Nuevo parte: ${parte.unidadNombre}`);
-          navigator.vibrate?.(200); // solo Android; en iPhone se ignora
-        }),
-      onEstado: (e, d) => {
-        if (!vivo.current) return;
-        setEstado(e);
-        if (d) setDetalle(d);
-        if (e === 'cerrada') colectaRef.current = null;
-      },
-    })
-      .then(async (c) => {
-        if (!vivo.current) return c.cerrar();
-        colectaRef.current = c;
-        setQr(await QRCode.toDataURL(c.url, { width: 280, margin: 1 }));
-        setRestante(c.expiraEn - Date.now());
-      })
-      .catch(() => {
-        /* el estado de error ya se informó en onEstado */
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recepcion.recibir es estable
-  }, [recepcion.recibir]);
-
+  // Mantener la pantalla encendida mientras se reciben partes
   useEffect(() => {
-    vivo.current = true;
     let wake: WakeLockSentinel | null = null;
-    iniciar();
-    // Mantener la pantalla encendida: si el coordinador se desconecta, no entra nada
     navigator.wakeLock?.request('screen').then((w) => (wake = w)).catch(() => {});
     return () => {
-      vivo.current = false;
-      colectaRef.current?.cerrar();
-      colectaRef.current = null;
       wake?.release().catch(() => {});
     };
-  }, [iniciar]);
-
-  // Si no se pudo abrir por falta de internet y la conexión vuelve, se reintenta sola
-  useEffect(() => {
-    if (conexion === 'buena' && estado === 'error') iniciar();
-  }, [conexion, estado, iniciar]);
+  }, []);
 
   useEffect(() => {
     if (!nuevo) return;
     const id = setTimeout(() => setNuevo(''), 4000);
     return () => clearTimeout(id);
   }, [nuevo]);
-
-  useEffect(() => {
-    const c = colectaRef.current;
-    if (!c || (estado !== 'abierta' && estado !== 'reconectando')) return;
-    const id = setInterval(() => setRestante(c.expiraEn - Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [estado, qr]);
 
   // En la app de Android, mantener la pantalla encendida mientras se reciben partes
   useEffect(() => {
@@ -209,21 +138,6 @@ export function ColectaModal({
       void KeepAwake.allowSleep();
     };
   }, []);
-
-  const exportar = async () => {
-    const c = colectaRef.current;
-    if (!c) return;
-    setExportando(true);
-    setErrorExportar('');
-    try {
-      await exportarQr(c.url, c.expiraEn);
-    } catch (err) {
-      console.error('Error exportando QR:', err);
-      setErrorExportar('No se pudo exportar el QR.');
-    } finally {
-      setExportando(false);
-    }
-  };
 
   const aprobar = async (parte: ParteGeonumerico) => {
     setOcupado(true);
@@ -259,7 +173,9 @@ export function ColectaModal({
     const parte = sanitizarParte(valor.parte);
     if (typeof parte === 'string') return setProgreso(parte);
 
-    recepcion.recibir(parte, { tipo: 'qr' });
+    recepcion.recibir(parte);
+    setNuevo(`Nuevo parte: ${parte.unidadNombre}`);
+    navigator.vibrate?.(200); // solo Android; en iPhone se ignora
     setProgreso(`Recibido: ${parte.unidadNombre}. Revise y apruebe o rechace.`);
   };
 
@@ -269,18 +185,8 @@ export function ColectaModal({
     else onClose();
   };
 
-  // Avisa a las unidades de internet que esperaban y deja un instante para que el aviso llegue.
-  // Los partes pendientes NO se pierden: quedan guardados para revisarlos después.
-  const terminarYAvisar = async () => {
-    setCerrando(true);
-    recepcion.avisarCierre('El coordinador cerró la recepción antes de revisar su parte. Pídale un QR nuevo y reenvíelo.');
-    await new Promise((r) => setTimeout(r, 800));
-    onClose();
-  };
-
   // Botón "atrás" de Android: cierra el aviso si está abierto; si no, intenta terminar
   useBotonAtras(() => {
-    if (cerrando) return;
     if (escaneando) setEscaneando(false);
     else if (confirmando) setConfirmando(false);
     else terminar();
@@ -317,7 +223,7 @@ export function ColectaModal({
         titulo={`Confirmación para ${confirmacionActual.unidad}`}
         instruccion={
           confirmacionActual.ok
-            ? 'Pida a la unidad que escanee estos códigos con «Enviar sin internet».'
+            ? 'Pida a la unidad que escanee estos códigos con «Enviar mi parte».'
             : `No aprobado: ${confirmacionActual.msg}. Pida a la unidad que escanee estos códigos.`
         }
         textos={textosConfirmacion}
@@ -327,8 +233,6 @@ export function ColectaModal({
     );
   }
 
-  const enLinea = estado === 'abierta' || estado === 'reconectando';
-
   return (
     <div className="reporte-modal-overlay">
       <div className="reporte-modal">
@@ -337,11 +241,11 @@ export function ColectaModal({
             <div className="reporte-modal__shield"><Icono nombre="qr" size={24} /></div>
             <div className="reporte-modal__header-text">
               <h2>Recepción de partes</h2>
-              <p>Por internet o con códigos QR, sin internet</p>
+              <p>Con códigos QR, sin internet</p>
             </div>
           </div>
           <button className="reporte-modal__cerrar" onClick={terminar}>
-            {enLinea ? 'Terminar' : 'Cerrar'}
+            Cerrar
           </button>
         </div>
 
@@ -352,19 +256,17 @@ export function ColectaModal({
                 <h3 style={{ fontSize: 22, marginBottom: 8 }}>¿Terminar la recepción?</h3>
                 <p style={{ fontSize: 17, lineHeight: 1.45, marginBottom: 16 }}>
                   Hay {pendientes.length} {pendientes.length === 1 ? 'parte' : 'partes'} por aprobar. Quedan guardados en
-                  este aparato y puede revisarlos después. Las unidades que enviaron por internet tendrán que reenviar
-                  para recibir la respuesta.
+                  este aparato y puede revisarlos después.
                 </p>
                 <button
                   className="btn btn--primary"
                   style={{ width: '100%', marginBottom: 10 }}
-                  disabled={cerrando}
                   onClick={() => setConfirmando(false)}
                 >
                   Seguir revisando
                 </button>
-                <button className="btn btn--danger" style={{ width: '100%' }} disabled={cerrando} onClick={terminarYAvisar}>
-                  {cerrando ? 'Avisando a las unidades...' : 'Terminar'}
+                <button className="btn btn--danger" style={{ width: '100%' }} onClick={onClose}>
+                  Terminar
                 </button>
               </div>
             </div>
@@ -395,67 +297,7 @@ export function ColectaModal({
             </>
           )}
 
-          <div className="reporte-seccion-titulo">Por internet</div>
-          {estado === 'iniciando' && <p>Conectando...</p>}
-
-          {estado === 'error' && (
-            <div className="aviso-offline" style={{ textAlign: 'left' }}>
-              <p className="aviso-offline__texto">Sin conexión con el servicio</p>
-              <p style={{ fontSize: 15, margin: '0 0 10px' }}>
-                {detalle ? `${detalle}. ` : ''}Los partes ya recibidos se conservan. Puede seguir con el escáner sin
-                internet, o reintentar cuando vuelva la conexión (se reintenta sola).
-              </p>
-              <button className="btn btn--primary" style={{ width: '100%' }} onClick={iniciar}>
-                Reintentar
-              </button>
-            </div>
-          )}
-
-          {estado === 'cerrada' && <p>La recepción por internet terminó. Los partes aprobados quedaron guardados.</p>}
-
-          {estado === 'reconectando' && (
-            <div className="aviso-offline" style={{ textAlign: 'left' }}>
-              <p className="aviso-offline__texto">Se cayó la conexión: reconectando...</p>
-              <p style={{ fontSize: 15, margin: 0 }}>
-                Lo recibido se conserva y el mismo QR sirve cuando vuelva internet. Mientras tanto use el escáner sin
-                internet.
-              </p>
-            </div>
-          )}
-
-          {enLinea && qr && (
-            <>
-              <img
-                src={qr}
-                alt="QR de recepción"
-                width={pendientes.length ? 160 : 280}
-                height={pendientes.length ? 160 : 280}
-                style={{ maxWidth: '100%', opacity: estado === 'reconectando' ? 0.55 : 1 }}
-              />
-              <p style={{ fontSize: 18, margin: '8px 0' }}>
-                Vence en <b>{formatoRestante(restante)}</b>
-              </p>
-              <button
-                className="btn btn--primary"
-                style={{ width: '100%', marginBottom: 8 }}
-                disabled={exportando}
-                onClick={exportar}
-              >
-                <Icono nombre="imagen" />
-                {exportando ? 'GENERANDO...' : 'EXPORTAR QR'}
-              </button>
-              {errorExportar && <p style={{ color: '#b3261e', fontSize: 15, fontWeight: 700 }}>{errorExportar}</p>}
-              <p style={{ fontSize: 14, color: '#444', margin: 0 }}>
-                Mantenga esta pantalla abierta mientras las unidades envían.
-              </p>
-              <p style={{ fontSize: 14, color: '#444', margin: '6px 0 0' }}>
-                Si alguien no logra conectarse, prueben con la misma red Wi-Fi y eviten compartir internet desde un
-                celular.
-              </p>
-            </>
-          )}
-
-          <div className="reporte-seccion-titulo">Sin internet</div>
+          <div className="reporte-seccion-titulo">Recibir</div>
           <button className="btn btn--primary" style={{ width: '100%', marginBottom: 6 }} onClick={() => setEscaneando(true)}>
             <Icono nombre="escanear" />
             ESCANEAR PARTE (CÓDIGOS QR)

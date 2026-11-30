@@ -40,12 +40,12 @@
     </header>
 
     <main>
-      <p><strong>Última actualización:</strong> 31 de octubre de 2026</p>
+      <p><strong>Última actualización:</strong> 30 de noviembre de 2026</p>
 
       <p class="nota">
         <strong>En pocas palabras:</strong> la aplicación guarda la información en su propio dispositivo, no
-        tiene cuentas ni publicidad, y no envía los partes a ningún servidor del desarrollador. Los partes solo
-        viajan, de forma cifrada y directa, entre los celulares de quienes participan en una recepción por QR.
+        tiene cuentas ni publicidad, y no envía los partes a ningún servidor. Los partes pasan de un celular a otro
+        únicamente mediante códigos QR que se leen con la cámara.
       </p>
 
       <h2>1. Quién es el responsable</h2>
@@ -88,32 +88,10 @@
       </ul>
 
       <h2>4. Con quién se comparte</h2>
-      <p>
-        La función «Recibir por QR» permite que el coordinador reciba los partes de otras unidades. El coordinador
-        muestra un código QR válido por <strong>2 horas</strong>; cada unidad lo escanea y envía su parte, que el
-        coordinador revisa y aprueba o rechaza.
-      </p>
       <ul>
         <li>
-          El contenido del parte viaja <strong>directamente de un celular a otro</strong> mediante una conexión
-          cifrada (WebRTC). No pasa por un servidor del desarrollador.
-        </li>
-        <li>
-          Para establecer esa conexión se usan servicios técnicos de terceros, que reciben datos de conexión
-          (direcciones IP e identificadores temporales), <strong>pero no el contenido de los partes</strong>:
-          <table>
-            <thead>
-              <tr><th>Servicio</th><th>Para qué</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>PeerJS (0.peerjs.com)</td><td>Ayuda a que los dos celulares se encuentren.</td></tr>
-              <tr><td>Google (stun.l.google.com)</td><td>Descubre la dirección de red para la conexión directa.</td></tr>
-              <tr>
-                <td>PeerJS (servidores de retransmisión)</td>
-                <td>Retransmiten datos cifrados cuando la conexión directa no es posible.</td>
-              </tr>
-            </tbody>
-          </table>
+          La unidad muestra su parte en códigos QR y el coordinador los escanea; la confirmación regresa del mismo
+          modo. <strong>No se usa ninguna red</strong>: los datos pasan solo por la pantalla y la cámara.
         </li>
         <li>
           Si el usuario decide <strong>compartir un reporte</strong> (por ejemplo, por WhatsApp, como texto o
@@ -124,23 +102,14 @@
           La versión web de la aplicación está alojada en Vercel, que puede registrar datos técnicos
           estándar de acceso (por ejemplo, la dirección IP) al cargar la página.
         </li>
-        <li>
-          La aplicación comprueba de vez en cuando si hay conexión pidiendo un archivo pequeño a su propia página
-          pública (Vercel), para avisar cuando conviene usar el modo sin internet. No envía datos personales; el
-          servidor puede registrar la dirección IP como en cualquier visita a una página.
-        </li>
-        <li>
-          El <strong>modo sin internet</strong> (códigos QR entre celulares) no usa ninguna red: los datos pasan de
-          un celular a otro solo por la cámara y la pantalla.
-        </li>
         <li>No se venden datos ni se usan para publicidad, análisis o perfiles.</li>
       </ul>
 
       <h2>5. Uso de la cámara</h2>
       <p>
-        La cámara se utiliza <strong>únicamente para leer el código QR</strong> del coordinador. Las imágenes no se
+        La cámara se utiliza <strong>únicamente para leer los códigos QR</strong> del parte y de la confirmación. Las imágenes no se
         guardan ni se envían a ninguna parte; la cámara se apaga al cerrar el escáner. La aplicación funciona sin
-        conceder este permiso (por ejemplo, el coordinador que solo recibe no la necesita).
+        conceder este permiso, salvo el envío y la recepción de partes.
       </p>
 
       <h2>6. Cuánto tiempo se conservan</h2>
@@ -148,17 +117,15 @@
         <li>Los partes se conservan en el dispositivo hasta que el usuario toca «Limpiar» o borra los datos de la aplicación.</li>
         <li>Al desinstalar la aplicación se eliminan sus datos locales.</li>
         <li>Un parte recibido por QR que el coordinador no aprueba se descarta y no se guarda.</li>
-        <li>El código QR deja de funcionar a las 2 horas o cuando el coordinador termina la recepción.</li>
       </ul>
 
       <h2>7. Seguridad</h2>
       <ul>
-        <li>Conexión directa cifrada entre dispositivos.</li>
-        <li>Cada recepción usa un código aleatorio de un solo uso y vence a las 2 horas.</li>
+        <li>Los partes no se transmiten por internet.</li>
         <li>El coordinador valida y aprueba cada parte antes de guardarlo.</li>
         <li>
           La seguridad también depende del usuario: se recomienda mantener el dispositivo con bloqueo de pantalla y
-          no mostrar el QR a personas ajenas a la recepción.
+          no mostrar los códigos QR a personas ajenas.
         </li>
       </ul>
 

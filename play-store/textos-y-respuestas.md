@@ -24,13 +24,12 @@ Con ella puede:
 • Registrar la fuerza efectiva de su unidad (OF, SUB/MNE, PT/PP, AXP).
 • Anotar las novedades por categoría (comisión, excusado de servicio, franquicia, permiso, vacaciones, servicios, retardado, horario flexible y otros) con el nombre de cada funcionario.
 • Ver al instante cuántos funcionarios quedan disponibles: fuerza efectiva menos novedades.
-• Recibir los partes de otras unidades en tiempo real mediante un código QR válido por 2 horas, y aprobar o rechazar cada uno antes de que se sume al consolidado.
-• Enviar su parte al coordinador escaneando su código QR.
+• Enviar y recibir partes entre celulares con códigos QR, sin internet ni señal, y aprobar o rechazar cada uno antes de que se sume al consolidado.
 • Generar el reporte consolidado y compartirlo como imagen o como texto.
 
 Pensada para usarse sin complicaciones: textos grandes, botones amplios y pasos claros.
 
-Privacidad: no hay cuentas ni publicidad. Los partes se guardan en su dispositivo y viajan directamente, de forma cifrada, entre los celulares que participan en la recepción. La cámara solo se usa para leer el código QR.
+Privacidad: no hay cuentas ni publicidad. Los partes se guardan en su dispositivo y pasan de un celular a otro solo mediante códigos QR. La cámara solo se usa para leer esos códigos.
 ```
 
 ## Imágenes
@@ -50,36 +49,18 @@ Orden sugerido: formulario, novedades con nombres, consolidado, reporte y recibi
 Respuestas sugeridas, según cómo funciona la app. **Revísalas con quien responda por la parte
 legal**; lo que declares debe coincidir con la política de privacidad y con el comportamiento real.
 
-**¿La app recopila o comparte datos de usuario requeridos?** Sí.
-**¿Todos los datos se cifran en tránsito?** Sí (conexión WebRTC cifrada entre dispositivos).
-**¿Los usuarios pueden pedir que se eliminen sus datos?** Sí (el parte se borra con «Limpiar» o al
-desinstalar; los titulares pueden pedirlo a la entidad que lo elaboró).
+Como los partes ya no se transmiten por ninguna red, la respuesta cambia. **Revísala con quien
+responda por la parte legal**: en Google, «recopilar» significa enviar datos fuera del dispositivo.
 
-| Tipo de dato | ¿Se recopila? | ¿Se comparte? | Finalidad | Opcional |
-|---|---|---|---|---|
-| Información personal → **Nombre** (grado y nombre de funcionarios) | Sí | No | Funcionalidad de la app | No (es el parte) |
-| Ubicación (precisa o aproximada) | No | — | — | — |
-| Fotos y videos | No (la cámara solo lee el QR; no se guarda ni envía nada) | — | — | — |
-| Contactos, mensajes, archivos, salud | No | — | — | — |
-| Identificadores de dispositivo o publicidad | No | — | — | — |
-
-Notas para el formulario:
-
-- «Recopilar» en Google significa **enviar datos fuera del dispositivo**. Aquí los nombres viajan de
-  un celular a otro (unidad → coordinador). Los servicios de conexión (PeerJS y el servidor STUN de
-  Google) reciben direcciones IP y datos técnicos, pero **no el contenido** del parte.
-- Esos servicios actúan como proveedores de servicio de la conexión, por lo que normalmente no
-  cuentan como «compartir con terceros». Si Google te pide detallar las direcciones IP, descríbelas
-  como datos técnicos de conexión que no se almacenan ni se usan para identificar a nadie.
-- **Práctica de seguridad:** no se comprometió con la política «Familias» y no tiene revisión de
-  seguridad independiente.
+**¿La app recopila o comparte datos de usuario requeridos?** No: los nombres pasan de un celular a
+otro solo por pantalla y cámara.
 
 ## Permisos que declara la app
 
 | Permiso | Para qué |
 |---|---|
-| `INTERNET` | Conectar los celulares en la recepción por QR. |
-| `CAMERA` | Leer el código QR del coordinador. Es opcional: la cámara no es obligatoria para usar la app. |
+| `INTERNET` | Lo requiere el componente web de la app; los partes no se envían por red. |
+| `CAMERA` | Leer los códigos QR del parte y la confirmación. Es opcional: la cámara no es obligatoria para usar la app. |
 
 ## Clasificación de contenido (cuestionario)
 
@@ -94,9 +75,9 @@ La app no requiere cuenta ni inicio de sesión. Todas las funciones están dispo
 
 Para probar el flujo principal: llene el formulario (nombre de unidad, cantidades) y toque GUARDAR; luego REPORTE para ver el consolidado.
 
-Función «Recibir por QR» (opcional, requiere dos dispositivos): en el dispositivo A toque RECIBIR POR QR para mostrar un código; en el dispositivo B toque ENVIAR MI PARTE (ESCANEAR QR), apunte la cámara al código y envíe un parte; en A aparece como «Por aprobar».
+Envío entre dos dispositivos (opcional): en A toque ENVIAR MI PARTE, llene el parte y genere los códigos; en B toque RECIBIR PARTES y escanéelos; apruebe y muestre la confirmación a A.
 
-La cámara se usa solo para leer ese código QR.
+La cámara se usa solo para leer esos códigos QR.
 ```
 
 ## Pasos finales en Play Console

@@ -1,7 +1,7 @@
 {
   "name": "Parte de Personal",
   "short_name": "Parte Personal",
-  "description": "Consolide el parte de todo su equipo en minutos y en tiempo real. Rápido, sencillo y seguro: la información se queda en sus dispositivos.",
+  "description": "Consolide el parte de todo su equipo en minutos. Rápido, sencillo y seguro: la información se queda en sus dispositivos.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

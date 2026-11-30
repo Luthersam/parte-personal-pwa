@@ -1,5 +1,8 @@
-const CACHE = 'parte-personal-v2'; // subir el número al cambiar íconos u otros estáticos
-const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+// Al compilar, vite.config.ts reemplaza estas dos líneas para guardar TODOS los archivos de la app:
+// así abre y funciona sin señal desde la primera visita completa.
+const CACHE = 'parte-personal-dev';
+const ARCHIVOS = [];
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', ...ARCHIVOS];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -17,9 +20,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
 
-  // Navegación: red primero, caché si no hay conexión
-  if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('/index.html')));
+  // Navegación: red primero; con señal débil o sin ella, la copia guardada (máximo 3 s de espera)
+  if (req.mode === 'navigate' && !new URL(req.url).pathname.endsWith('.html')) {
+    e.respondWith(
+      fetch(req, { signal: AbortSignal.timeout?.(3000) }).catch(() => caches.match('/index.html'))
+    );
     return;
   }
 

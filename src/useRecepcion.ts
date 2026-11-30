@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Decision } from './colecta';
 import type { ParteGeonumerico } from './types';
 
-// Registro de la recepción del día, compartido por los dos métodos (internet y códigos QR).
-// Se guarda en el aparato: sobrevive a una caída de internet, a cambiar de método y a recargar la app.
+// Registro de la recepción del día por códigos QR.
+// Se guarda en el aparato: sobrevive a cerrar la ventana y a recargar la app.
 
 const CLAVE = 'partePersonalRecepcion';
 
@@ -18,11 +17,7 @@ interface Guardado {
   pendientes: ParteGeonumerico[];
   aprobadas: string[];
   rechazadas: string[];
-  origenes?: Record<string, 'internet' | 'qr'>; // por qué vía llegó cada pendiente (sobrevive a recargar)
 }
-
-/** Cómo se le responde a la unidad: por la conexión abierta (internet) o con códigos QR (sin internet). */
-export type Via = { tipo: 'internet'; responder: (d: Decision) => void } | { tipo: 'qr' };
 
 const hoy = () => new Date().toDateString();
 const vacio = (): Guardado => ({ dia: hoy(), pendientes: [], aprobadas: [], rechazadas: [] });
@@ -45,25 +40,14 @@ function leer(): Guardado {
   return vacio();
 }
 
-const quitarPendiente = (d: Guardado, unidad: string): Guardado => {
-  const origenes = { ...d.origenes };
-  delete origenes[unidad];
-  return { ...d, pendientes: d.pendientes.filter((p) => p.unidadNombre !== unidad), origenes };
-};
+const quitarPendiente = (d: Guardado, unidad: string): Guardado => ({
+  ...d,
+  pendientes: d.pendientes.filter((p) => p.unidadNombre !== unidad),
+});
 
 export function useRecepcion() {
-  const [inicial] = useState<Guardado>(leer);
-  const [datos, setDatos] = useState<Guardado>(inicial);
+  const [datos, setDatos] = useState<Guardado>(leer);
   const [confirmaciones, setConfirmaciones] = useState<Confirmacion[]>([]);
-  // Tras recargar, los partes que llegaron por códigos QR siguen pudiendo confirmarse por códigos QR.
-  // (Los de internet no: su conexión se perdió, y la unidad deberá reenviar.)
-  const [vias] = useState(() => {
-    const m = new Map<string, Via>();
-    for (const [unidad, origen] of Object.entries(inicial.origenes ?? {})) {
-      if (origen === 'qr') m.set(unidad, { tipo: 'qr' });
-    }
-    return m;
-  });
 
   useEffect(() => {
     try {
@@ -74,32 +58,23 @@ export function useRecepcion() {
   }, [datos]);
 
   /** Agrega un parte por aprobar. Un nuevo envío de la misma unidad reemplaza al anterior. */
-  const recibir = useCallback((parte: ParteGeonumerico, via: Via) => {
-    const unidad = parte.unidadNombre;
-    const anterior = vias.get(unidad);
-    if (anterior?.tipo === 'internet') anterior.responder({ ok: false, msg: 'Reemplazado por un nuevo envío.' });
-    vias.set(unidad, via);
+  const recibir = useCallback((parte: ParteGeonumerico) => {
     setDatos((d) => {
-      const sin = quitarPendiente(d, unidad);
-      return { ...sin, pendientes: [...sin.pendientes, parte], origenes: { ...sin.origenes, [unidad]: via.tipo } };
+      const sin = quitarPendiente(d, parte.unidadNombre);
+      return { ...sin, pendientes: [...sin.pendientes, parte] };
     });
-  }, [vias]);
+  }, []);
 
-  /** Responde a la unidad por la vía por la que llegó el parte (si aún se puede). */
-  const responder = useCallback((unidad: string, decision: Decision) => {
-    const via = vias.get(unidad);
-    if (via?.tipo === 'internet') via.responder(decision);
-    else if (via?.tipo === 'qr') {
-      setConfirmaciones((c) => [...c, { unidad, ok: decision.ok, msg: decision.ok ? '' : decision.msg }]);
-    }
-    vias.delete(unidad);
-  }, [vias]);
+  /** Pone en cola la confirmación que la unidad escaneará. */
+  const responder = useCallback((unidad: string, ok: boolean, msg = '') => {
+    setConfirmaciones((c) => [...c, { unidad, ok, msg }]);
+  }, []);
 
   /** `guardar` es quien lo suma al consolidado. Si falla, el parte sigue pendiente. */
   const aprobar = useCallback(
     async (parte: ParteGeonumerico, guardar: (p: ParteGeonumerico) => Promise<void>) => {
       await guardar(parte);
-      responder(parte.unidadNombre, { ok: true });
+      responder(parte.unidadNombre, true);
       setDatos((d) => ({
         ...quitarPendiente(d, parte.unidadNombre),
         aprobadas: d.aprobadas.includes(parte.unidadNombre) ? d.aprobadas : [...d.aprobadas, parte.unidadNombre],
@@ -111,26 +86,13 @@ export function useRecepcion() {
 
   const rechazar = useCallback(
     (parte: ParteGeonumerico, motivo: string) => {
-      responder(parte.unidadNombre, { ok: false, msg: motivo });
+      responder(parte.unidadNombre, false, motivo);
       setDatos((d) => ({
         ...quitarPendiente(d, parte.unidadNombre),
         rechazadas: d.rechazadas.includes(parte.unidadNombre) ? d.rechazadas : [...d.rechazadas, parte.unidadNombre],
       }));
     },
     [responder]
-  );
-
-  /** Al terminar la recepción: avisa a las unidades de internet que esperaban. Los partes siguen guardados. */
-  const avisarCierre = useCallback(
-    (msg: string) => {
-      for (const [unidad, via] of [...vias.entries()]) {
-        if (via.tipo === 'internet') {
-          via.responder({ ok: false, cierre: true, msg });
-          vias.delete(unidad); // la conexión ya no existe; los de códigos QR conservan su vía
-        }
-      }
-    },
-    [vias]
   );
 
   const limpiarHistorial = useCallback(() => {
@@ -147,7 +109,6 @@ export function useRecepcion() {
     recibir,
     aprobar,
     rechazar,
-    avisarCierre,
     limpiarHistorial,
     siguienteConfirmacion,
   };
