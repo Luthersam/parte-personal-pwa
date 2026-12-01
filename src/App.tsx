@@ -230,7 +230,7 @@ function App() {
   const totales = store.obtenerTotales();
 
   if (showEnvio) {
-    return <EnvioSinInternet onVolver={() => setShowEnvio(false)} />;
+    return <EnvioSinInternet store={store} onVolver={() => setShowEnvio(false)} />;
   }
 
   return (

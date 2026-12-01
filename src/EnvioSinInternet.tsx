@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { FormularioDetallado } from './components/FormularioDetallado';
 import { MonitorEnVivo } from './components/MonitorEnVivo';
-import { useParteStore } from './useParteStore';
+import type { useParteStore } from './useParteStore';
 import { codificarMensaje, Ensamblador } from './qrSinInternet';
 import { MostrarCodigos } from './MostrarCodigos';
 import { ScannerCodigos } from './ScannerCodigos';
@@ -12,8 +12,15 @@ import type { ParteGeonumerico } from './types';
 type Paso = 'formulario' | 'codigos' | 'esperando' | 'enviado';
 
 // Envío de parte sin internet: la unidad muestra códigos QR y luego escanea la confirmación.
-export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
-  const store = useParteStore();
+// Usa los mismos datos de la pantalla principal: así no se pierde nada al entrar o salir.
+export function EnvioSinInternet({
+  store,
+  onVolver,
+}: {
+  store: ReturnType<typeof useParteStore>;
+  onVolver: () => void;
+}) {
+  const [intentado, setIntentado] = useState(false);
   const [paso, setPaso] = useState<Paso>('formulario');
   const [error, setError] = useState('');
   const [codigos, setCodigos] = useState<string[]>([]);
@@ -42,13 +49,34 @@ export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
     };
   }, [store]);
 
+  // Campos obligatorios para enviar, en el orden en que aparecen en el formulario
+  const { ef, unidadNombre, elaboradoPor } = store.store;
+  const faltantes = [
+    !unidadNombre.trim() && { id: 'unidad-nombre', texto: 'Nombre de la unidad' },
+    ef.of + ef.sub + ef.pt + ef.axp === 0 && { id: 'fuerza-efectiva', texto: 'Fuerza efectiva' },
+    !elaboradoPor.trim() && { id: 'elaborado-por', texto: 'Elaborado por' },
+  ].filter((x) => !!x);
+
   const generarCodigos = () => {
     const totales = store.obtenerTotales();
-    if (!parteActual.unidadNombre) return setError('Ingrese nombre de unidad.');
+    setIntentado(true);
+    setError('');
+    if (faltantes.length > 0) {
+      const campo = document.getElementById(faltantes[0].id);
+      campo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const entrada = campo instanceof HTMLInputElement ? campo : campo?.querySelector('input');
+      entrada?.focus({ preventScroll: true });
+      return;
+    }
     if (Object.values(totales.disponible).some((v) => v < 0)) {
       return setError('Las novedades superan la Fuerza Efectiva.');
     }
-    setError('');
+    const sinNombre = Object.values(store.convertirADict()).reduce(
+      (n, d) => n + Math.max(0, d.of + d.sub + d.pt + d.axp - d.nombres.length),
+      0
+    );
+    const pregunta = `Faltan nombres de funcionarios con novedad (${sinNombre}). ¿Generar los códigos de todas formas?`;
+    if (sinNombre > 0 && !confirm(pregunta)) return;
     setCodigos(codificarMensaje({ tipo: 'parte', parte: parteActual }));
     setPaso('codigos');
   };
@@ -116,8 +144,12 @@ export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
               Volver al inicio
             </button>
             <MonitorEnVivo ef={store.store.ef} novedades={store.obtenerTotales().novedades} />
-            {error && <div className="aviso-error">{error}</div>}
+            <p className="formulario__ayuda">
+              Los campos con <span className="formulario__asterisco">*</span> son obligatorios.
+            </p>
             <FormularioDetallado
+              obligatorios
+              marcarFaltantes={intentado}
               unidadNombre={store.store.unidadNombre}
               elaboradoPor={store.store.elaboradoPor}
               ef={store.store.ef}
@@ -138,6 +170,17 @@ export function EnvioSinInternet({ onVolver }: { onVolver: () => void }) {
               onAddNombre={store.addNombre}
               onRemoveNombre={store.removeNombre}
             />
+            {/* Los avisos van junto al botón, que es donde está mirando quien envía */}
+            {intentado && faltantes.length > 0 && (
+              <div className="aviso-error" role="alert" style={{ marginTop: 12 }}>
+                Falta diligenciar: {faltantes.map((x) => x.texto).join(', ')}.
+              </div>
+            )}
+            {error && (
+              <div className="aviso-error" role="alert" style={{ marginTop: 12 }}>
+                {error}
+              </div>
+            )}
             <div className="button-group" style={{ gridTemplateColumns: '1fr' }}>
               <button className="btn btn--success" onClick={generarCodigos}>
                 <Icono nombre="qr" />

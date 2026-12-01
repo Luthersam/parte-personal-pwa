@@ -4,6 +4,8 @@ import { CajaDigito } from './CajaDigito';
 import { Icono } from '../Icono';
 
 interface Props {
+  obligatorios?: boolean; // marca con * los campos exigidos para enviar
+  marcarFaltantes?: boolean; // resalta en rojo los obligatorios vacíos
   unidadNombre: string;
   elaboradoPor: string;
   ef: Cuarteto;
@@ -38,6 +40,8 @@ const CATEGORIAS = [
 ];
 
 export function FormularioDetallado({
+  obligatorios = false,
+  marcarFaltantes = false,
   unidadNombre,
   elaboradoPor,
   ef,
@@ -82,11 +86,16 @@ export function FormularioDetallado({
     setNewNombre((prev) => ({ ...prev, [id]: '' }));
   };
 
+  const asterisco = obligatorios && <span className="formulario__asterisco"> *</span>;
+  const sinUnidad = marcarFaltantes && !unidadNombre.trim();
+  const sinFuerza = marcarFaltantes && ef.of + ef.sub + ef.pt + ef.axp === 0;
+  const sinElaborado = marcarFaltantes && !elaboradoPor.trim();
+
   return (
     <div className="formulario">
       <div>
         <label className="formulario__label" htmlFor="unidad-nombre">
-          Nombre de la unidad
+          Nombre de la unidad{asterisco}
         </label>
         <input
           id="unidad-nombre"
@@ -95,12 +104,19 @@ export function FormularioDetallado({
           autoCapitalize="characters"
           value={unidadNombre}
           onChange={(e) => onUnidadChange(e.target.value)}
+          required={obligatorios}
+          aria-invalid={sinUnidad}
           className="formulario__input formulario__input--full"
         />
       </div>
 
-      <section className="formulario__section">
-        <div className="formulario__legend formulario__legend--static">1. FUERZA EFECTIVA</div>
+      <section
+        id="fuerza-efectiva"
+        className={`formulario__section${sinFuerza ? ' formulario__section--falta' : ''}`}
+      >
+        <div className="formulario__legend formulario__legend--static">
+          <span>1. FUERZA EFECTIVA{asterisco}</span>
+        </div>
         <div className="formulario__grid">
           <CajaDigito label="OF" value={ef.of} onChange={(v) => onEFChange('of', v)} />
           <CajaDigito label="SUB/MNE" value={ef.sub} onChange={(v) => onEFChange('sub', v)} />
@@ -221,7 +237,7 @@ export function FormularioDetallado({
 
       <div>
         <label className="formulario__label" htmlFor="elaborado-por">
-          Elaborado por
+          Elaborado por{asterisco}
         </label>
         <input
           id="elaborado-por"
@@ -229,6 +245,8 @@ export function FormularioDetallado({
           placeholder="Grado y nombres"
           value={elaboradoPor}
           onChange={(e) => onElaboradoPorChange(e.target.value)}
+          required={obligatorios}
+          aria-invalid={sinElaborado}
           className="formulario__input formulario__input--full"
         />
       </div>
