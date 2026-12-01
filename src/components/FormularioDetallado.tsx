@@ -86,7 +86,7 @@ export function FormularioDetallado({
     setNewNombre((prev) => ({ ...prev, [id]: '' }));
   };
 
-  const asterisco = obligatorios && <span className="formulario__asterisco"> *</span>;
+  const asterisco = obligatorios && <span className="formulario__asterisco"> * obligatorio</span>;
   const sinUnidad = marcarFaltantes && !unidadNombre.trim();
   const sinFuerza = marcarFaltantes && ef.of + ef.sub + ef.pt + ef.axp === 0;
   const sinElaborado = marcarFaltantes && !elaboradoPor.trim();

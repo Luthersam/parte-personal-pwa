@@ -1300,6 +1300,9 @@ body {
 .formulario__asterisco {
   color: var(--color-danger);
   font-weight: 800;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .formulario__input[aria-invalid='true'] {
