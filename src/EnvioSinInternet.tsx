@@ -3,6 +3,7 @@ import { FormularioDetallado } from './components/FormularioDetallado';
 import { MonitorEnVivo } from './components/MonitorEnVivo';
 import type { useParteStore } from './useParteStore';
 import { codificarMensaje } from './qrSinInternet';
+import { compactarParte } from './parte';
 import { MostrarCodigos } from './MostrarCodigos';
 import { Icono } from './Icono';
 import { useBotonAtras } from './atras';
@@ -73,7 +74,7 @@ export function EnvioSinInternet({
     );
     const pregunta = `Faltan nombres de funcionarios con novedad (${sinNombre}). ¿Generar los códigos de todas formas?`;
     if (sinNombre > 0 && !confirm(pregunta)) return;
-    setCodigos(codificarMensaje({ tipo: 'parte', parte: parteActual }));
+    setCodigos(codificarMensaje(compactarParte(parteActual)));
     setPaso('codigos');
   };
 

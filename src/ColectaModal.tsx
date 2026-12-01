@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { sanitizarParte } from './parte';
+import { expandirParte, sanitizarParte } from './parte';
 import { esNativo } from './nativo';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import type { NovedadesData, ParteGeonumerico } from './types';
@@ -165,9 +165,9 @@ export function ColectaModal({
     if (r.estado !== 'completo') return;
 
     ensamblador.current.reiniciar();
-    const valor = r.valor as { tipo?: string; parte?: unknown };
-    if (valor?.tipo !== 'parte') return setProgreso('Ese código no es de un parte.');
-    const parte = sanitizarParte(valor.parte);
+    const recibido = expandirParte(r.valor);
+    if (!recibido) return setProgreso('Ese código no es de un parte.');
+    const parte = sanitizarParte(recibido);
     if (typeof parte === 'string') return setProgreso(parte);
 
     recepcion.recibir(parte);

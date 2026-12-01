@@ -69,3 +69,46 @@ export function sanitizarParte(raw: unknown): ParteGeonumerico | string {
     novedadesJSON: JSON.stringify(dict),
   };
 }
+
+// Formato corto para los códigos QR: solo posiciones, sin nombres de campo.
+// [2, unidad, elaboró, [OF,SUB,PT,AXP], [[categoría, OF,SUB,PT,AXP, ...nombres]]]
+// La categoría es su posición en ETIQUETAS: no reordenar; las nuevas van al final.
+const VERSION_CORTA = 2;
+
+export function compactarParte(p: ParteGeonumerico): unknown[] {
+  const dict = JSON.parse(p.novedadesJSON || '{}') as NovedadesData;
+  const novedades = ETIQUETAS.flatMap((etiqueta, i) => {
+    const d = dict[etiqueta];
+    return d ? [[i, d.of, d.sub, d.pt, d.axp, ...d.nombres]] : [];
+  });
+  return [VERSION_CORTA, p.unidadNombre, p.elaboradoPor, [p.ef_of, p.ef_sub, p.ef_pt, p.ef_axp], novedades];
+}
+
+// Reconstruye lo que espera sanitizarParte (que es quien valida). Devuelve null si no es un parte.
+export function expandirParte(valor: unknown): unknown {
+  // Formato largo de versiones anteriores
+  const largo = valor as { tipo?: string; parte?: unknown } | null;
+  if (largo?.tipo === 'parte') return largo.parte;
+
+  if (!Array.isArray(valor) || valor[0] !== VERSION_CORTA) return null;
+  const [, unidad, elaboro, ef, novedades] = valor;
+  if (!Array.isArray(ef) || !Array.isArray(novedades)) return null;
+
+  const dict: Record<string, unknown> = {};
+  for (const fila of novedades) {
+    if (!Array.isArray(fila)) return null;
+    const [i, of, sub, pt, axp, ...nombres] = fila;
+    const etiqueta = ETIQUETAS[i as number];
+    if (!etiqueta) return null;
+    dict[etiqueta] = { of, sub, pt, axp, nombres };
+  }
+  return {
+    unidadNombre: unidad,
+    elaboradoPor: elaboro,
+    ef_of: ef[0],
+    ef_sub: ef[1],
+    ef_pt: ef[2],
+    ef_axp: ef[3],
+    novedadesJSON: JSON.stringify(dict),
+  };
+}

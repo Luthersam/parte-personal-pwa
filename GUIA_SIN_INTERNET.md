@@ -26,7 +26,8 @@ guardada en el celular.
 
 ## Detalles útiles
 
-- Un parte pequeño cabe en 1 o 2 códigos; uno con 40 nombres necesita unos 4.
+- La mayoría de los partes caben en un solo código; con 20 a 40 nombres pueden ser 2 o 3.
+- Quien envía y quien recibe deben tener la versión actualizada.
 - No importa el orden ni si un código se lee dos veces: la app los junta y verifica que el parte
   llegó completo y sin errores. Si se lee mal, pide escanear de nuevo.
 - Para que la cámara lea bien: pantalla con brillo alto, el celular quieto y a unos 20-30 cm.
