@@ -65,11 +65,10 @@ function novedadesPorCategoria(partes: ParteGeonumerico[]) {
       // parte con JSON inválido: no aporta al desglose
     }
   }
-  // SERVICIOS solo aparece si tiene cifras, para que el desglose siempre cuadre con el total
-  return CATEGORIAS_RESUMEN.filter(([clave]) => {
-    const c = sumas[clave];
-    return clave !== 'SERVICIOS' || c.of + c.sub + c.pt + c.axp > 0;
-  }).map(([clave, titulo]) => ({ titulo, ...sumas[clave] }));
+  // Solo se listan las categorías que tienen novedades
+  return CATEGORIAS_RESUMEN.map(([clave, titulo]) => ({ titulo, ...sumas[clave] })).filter(
+    (c) => c.of + c.sub + c.pt + c.axp > 0
+  );
 }
 
 function App() {
