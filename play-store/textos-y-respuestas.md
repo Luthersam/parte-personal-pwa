@@ -60,7 +60,7 @@ otro solo por pantalla y cámara.
 | Permiso | Para qué |
 |---|---|
 | `INTERNET` | Lo requiere el componente web de la app; los partes no se envían por red. |
-| `CAMERA` | Leer los códigos QR del parte y la confirmación. Es opcional: la cámara no es obligatoria para usar la app. |
+| `CAMERA` | Leer los códigos QR del parte. Es opcional: la cámara no es obligatoria para usar la app. |
 
 ## Clasificación de contenido (cuestionario)
 
@@ -75,7 +75,7 @@ La app no requiere cuenta ni inicio de sesión. Todas las funciones están dispo
 
 Para probar el flujo principal: llene el formulario (nombre de unidad, cantidades) y toque GUARDAR; luego REPORTE para ver el consolidado.
 
-Envío entre dos dispositivos (opcional): en A toque ENVIAR MI PARTE, llene el parte y genere los códigos; en B toque RECIBIR PARTES y escanéelos; apruebe y muestre la confirmación a A.
+Envío entre dos dispositivos (opcional): en A toque ENVIAR MI PARTE, llene el parte y genere los códigos; en B toque RECIBIR PARTES y escanéelos; al terminar la lectura apruebe el parte en B.
 
 La cámara se usa solo para leer esos códigos QR.
 ```

@@ -501,7 +501,7 @@ function ReporteModal({
             <div className="reporte-modal__header-text">
               <h2>Parte de Personal</h2>
               <p>
-                REPORTE CONSOLIDADO · {padreInput || 'ADMINISTRACIÓN'}
+                REPORTE CONSOLIDADO{padreInput ? ` · ${padreInput}` : ''}
               </p>
               <p>{fechaStr}, {horaStr}</p>
             </div>

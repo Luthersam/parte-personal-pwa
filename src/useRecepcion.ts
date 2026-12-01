@@ -6,12 +6,6 @@ import type { ParteGeonumerico } from './types';
 
 const CLAVE = 'partePersonalRecepcion';
 
-export interface Confirmacion {
-  unidad: string;
-  ok: boolean;
-  msg: string;
-}
-
 interface Guardado {
   dia: string; // se reinicia al cambiar de día
   pendientes: ParteGeonumerico[];
@@ -47,7 +41,6 @@ const quitarPendiente = (d: Guardado, unidad: string): Guardado => ({
 
 export function useRecepcion() {
   const [datos, setDatos] = useState<Guardado>(leer);
-  const [confirmaciones, setConfirmaciones] = useState<Confirmacion[]>([]);
 
   useEffect(() => {
     try {
@@ -65,52 +58,41 @@ export function useRecepcion() {
     });
   }, []);
 
-  /** Pone en cola la confirmación que la unidad escaneará. */
-  const responder = useCallback((unidad: string, ok: boolean, msg = '') => {
-    setConfirmaciones((c) => [...c, { unidad, ok, msg }]);
-  }, []);
-
   /** `guardar` es quien lo suma al consolidado. Si falla, el parte sigue pendiente. */
   const aprobar = useCallback(
     async (parte: ParteGeonumerico, guardar: (p: ParteGeonumerico) => Promise<void>) => {
       await guardar(parte);
-      responder(parte.unidadNombre, true);
       setDatos((d) => ({
         ...quitarPendiente(d, parte.unidadNombre),
         aprobadas: d.aprobadas.includes(parte.unidadNombre) ? d.aprobadas : [...d.aprobadas, parte.unidadNombre],
         rechazadas: d.rechazadas.filter((u) => u !== parte.unidadNombre),
       }));
     },
-    [responder]
+    []
   );
 
   const rechazar = useCallback(
-    (parte: ParteGeonumerico, motivo: string) => {
-      responder(parte.unidadNombre, false, motivo);
+    (parte: ParteGeonumerico) => {
       setDatos((d) => ({
         ...quitarPendiente(d, parte.unidadNombre),
         rechazadas: d.rechazadas.includes(parte.unidadNombre) ? d.rechazadas : [...d.rechazadas, parte.unidadNombre],
       }));
     },
-    [responder]
+    []
   );
 
   const limpiarHistorial = useCallback(() => {
     setDatos((d) => ({ ...d, aprobadas: [], rechazadas: [] }));
   }, []);
 
-  const siguienteConfirmacion = useCallback(() => setConfirmaciones((c) => c.slice(1)), []);
-
   return {
     pendientes: datos.pendientes,
     aprobadas: datos.aprobadas,
     rechazadas: datos.rechazadas,
-    confirmaciones,
     recibir,
     aprobar,
     rechazar,
     limpiarHistorial,
-    siguienteConfirmacion,
   };
 }
 

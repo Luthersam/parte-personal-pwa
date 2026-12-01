@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sanitizarParte } from './parte';
 import { esNativo } from './nativo';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import type { NovedadesData, ParteGeonumerico } from './types';
 import { Icono } from './Icono';
 import { useBotonAtras } from './atras';
-import { codificarMensaje, Ensamblador } from './qrSinInternet';
-import { MostrarCodigos } from './MostrarCodigos';
+import { Ensamblador } from './qrSinInternet';
 import { ScannerCodigos } from './ScannerCodigos';
 import type { Recepcion } from './useRecepcion';
 
@@ -112,8 +111,7 @@ export function ColectaModal({
   const [progreso, setProgreso] = useState('');
   const ensamblador = useRef(new Ensamblador());
 
-  const { pendientes, aprobadas, rechazadas, confirmaciones } = recepcion;
-  const confirmacionActual = confirmaciones[0];
+  const { pendientes, aprobadas, rechazadas } = recepcion;
 
   // Mantener la pantalla encendida mientras se reciben partes
   useEffect(() => {
@@ -152,9 +150,8 @@ export function ColectaModal({
   };
 
   const rechazar = (parte: ParteGeonumerico) => {
-    const motivo = window.prompt(`Motivo del rechazo de ${parte.unidadNombre} (la unidad lo verá):`, '');
-    if (motivo === null) return; // canceló
-    recepcion.rechazar(parte, motivo.trim() || 'Rechazado por el coordinador.');
+    if (!window.confirm(`¿Rechazar el parte de ${parte.unidadNombre}? Avise a la unidad para que lo corrija y lo envíe de nuevo.`)) return;
+    recepcion.rechazar(parte);
   };
 
   // Un parte recibido con códigos QR (sin internet)
@@ -176,7 +173,9 @@ export function ColectaModal({
     recepcion.recibir(parte);
     setNuevo(`Nuevo parte: ${parte.unidadNombre}`);
     navigator.vibrate?.(200); // solo Android; en iPhone se ignora
-    setProgreso(`Recibido: ${parte.unidadNombre}. Revise y apruebe o rechace.`);
+    // Parte completo: se cierra el lector para aprobarlo o rechazarlo
+    setProgreso('');
+    setEscaneando(false);
   };
 
   // Con partes sin decidir, avisa antes de cerrar
@@ -192,19 +191,6 @@ export function ColectaModal({
     else terminar();
   });
 
-  const textosConfirmacion = useMemo(
-    () =>
-      confirmacionActual
-        ? codificarMensaje({
-            tipo: 'ack',
-            unidad: confirmacionActual.unidad,
-            ok: confirmacionActual.ok,
-            msg: confirmacionActual.msg,
-          })
-        : [],
-    [confirmacionActual]
-  );
-
   if (escaneando) {
     return (
       <ScannerCodigos
@@ -213,22 +199,6 @@ export function ColectaModal({
         progreso={progreso}
         onTexto={alLeer}
         onCerrar={() => setEscaneando(false)}
-      />
-    );
-  }
-
-  if (confirmacionActual) {
-    return (
-      <MostrarCodigos
-        titulo={`Confirmación para ${confirmacionActual.unidad}`}
-        instruccion={
-          confirmacionActual.ok
-            ? 'Pida a la unidad que escanee estos códigos con «Enviar mi parte».'
-            : `No aprobado: ${confirmacionActual.msg}. Pida a la unidad que escanee estos códigos.`
-        }
-        textos={textosConfirmacion}
-        textoFinal="LISTO, SIGUIENTE"
-        onFinal={recepcion.siguienteConfirmacion}
       />
     );
   }

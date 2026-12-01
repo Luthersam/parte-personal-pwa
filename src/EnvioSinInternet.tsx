@@ -1,17 +1,16 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FormularioDetallado } from './components/FormularioDetallado';
 import { MonitorEnVivo } from './components/MonitorEnVivo';
 import type { useParteStore } from './useParteStore';
-import { codificarMensaje, Ensamblador } from './qrSinInternet';
+import { codificarMensaje } from './qrSinInternet';
 import { MostrarCodigos } from './MostrarCodigos';
-import { ScannerCodigos } from './ScannerCodigos';
 import { Icono } from './Icono';
 import { useBotonAtras } from './atras';
 import type { ParteGeonumerico } from './types';
 
-type Paso = 'formulario' | 'codigos' | 'esperando' | 'enviado';
+type Paso = 'formulario' | 'codigos';
 
-// Envío de parte sin internet: la unidad muestra códigos QR y luego escanea la confirmación.
+// Envío de parte sin internet: la unidad muestra códigos QR que el coordinador escanea.
 // Usa los mismos datos de la pantalla principal: así no se pierde nada al entrar o salir.
 export function EnvioSinInternet({
   store,
@@ -24,9 +23,6 @@ export function EnvioSinInternet({
   const [paso, setPaso] = useState<Paso>('formulario');
   const [error, setError] = useState('');
   const [codigos, setCodigos] = useState<string[]>([]);
-  const [progreso, setProgreso] = useState('');
-  const [unidadEnviada, setUnidadEnviada] = useState('');
-  const ensamblador = useRef(new Ensamblador());
   useBotonAtras(() => (paso === 'formulario' ? onVolver() : setPaso('formulario')));
 
   const parteActual = useMemo<ParteGeonumerico>(() => {
@@ -80,55 +76,6 @@ export function EnvioSinInternet({
     setCodigos(codificarMensaje({ tipo: 'parte', parte: parteActual }));
     setPaso('codigos');
   };
-
-  const recibirConfirmacion = (texto: string) => {
-    const r = ensamblador.current.agregar(texto);
-    if (r.estado === 'parcial') {
-      setProgreso(`Confirmación: recibidos ${r.recibidos} de ${r.total}`);
-      return;
-    }
-    if (r.estado === 'error') {
-      ensamblador.current.reiniciar();
-      setProgreso(r.msg);
-      return;
-    }
-    if (r.estado !== 'completo') return;
-
-    ensamblador.current.reiniciar();
-    const valor = r.valor as { tipo?: string; unidad?: string; ok?: boolean; msg?: string };
-    if (valor?.tipo !== 'ack') return; // no es la confirmación de este parte
-    if ((valor.unidad ?? '').toUpperCase() !== parteActual.unidadNombre.toUpperCase()) {
-      setProgreso('Esa confirmación es de otra unidad.');
-      return;
-    }
-    if (valor.ok) {
-      setUnidadEnviada(parteActual.unidadNombre);
-      setPaso('enviado');
-    } else {
-      setError(`El coordinador no aprobó el parte: ${valor.msg ?? 'sin motivo indicado.'}`);
-      setPaso('formulario');
-    }
-  };
-
-  if (paso === 'enviado') {
-    return (
-      <div className="app">
-        <div className="app__header">
-          <h1>PARTE DE PERSONAL</h1>
-          <p>Envío al coordinador, sin internet</p>
-        </div>
-        <div className="app__content" style={{ textAlign: 'center', paddingTop: 40 }}>
-          <Icono nombre="circuloOk" size={72} className="icono--ok" />
-          <h3 style={{ fontSize: 24, margin: '8px 0' }}>Parte aprobado</h3>
-          <p style={{ fontSize: 17, marginBottom: 20 }}>{unidadEnviada} fue aprobado por el coordinador.</p>
-          <button className="btn btn--primary btn--centrado" onClick={onVolver}>
-            <Icono nombre="atras" />
-            VOLVER AL INICIO
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="app">
@@ -200,24 +147,14 @@ export function EnvioSinInternet({
         {paso === 'codigos' && (
           <MostrarCodigos
             titulo="Muestre estos códigos al coordinador"
-            instruccion={`Un código por vez. El coordinador los escanea uno tras otro hasta completar ${codigos.length}.`}
+            instruccion={
+              codigos.length > 1
+                ? `Un código por vez. El coordinador los escanea uno tras otro hasta completar ${codigos.length}.`
+                : 'El coordinador lo escanea y revisa el parte.'
+            }
             textos={codigos}
-            textoFinal="YA LOS MOSTRÉ: ESPERAR CONFIRMACIÓN"
-            onFinal={() => {
-              setProgreso('');
-              ensamblador.current.reiniciar();
-              setPaso('esperando');
-            }}
-          />
-        )}
-
-        {paso === 'esperando' && (
-          <ScannerCodigos
-            titulo="Confirmación del coordinador"
-            instruccion="Escanee los códigos que muestra el coordinador."
-            progreso={progreso}
-            onTexto={recibirConfirmacion}
-            onCerrar={() => setPaso('codigos')}
+            textoFinal="LISTO, YA LO LEYÓ"
+            onFinal={onVolver}
           />
         )}
       </div>

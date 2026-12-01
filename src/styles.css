@@ -1310,3 +1310,43 @@ body {
 .formulario__section.formulario__section--falta {
   outline: 3px solid var(--color-danger);
 }
+
+/* La app solo se desplaza hacia arriba y abajo, nunca hacia los lados */
+html,
+body {
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
+.reporte-modal__body,
+.dialogo__cuerpo {
+  overflow-x: hidden;
+}
+
+/* En celulares la tabla del consolidado debe caber completa en el ancho */
+@media (max-width: 480px) {
+  .monitor--consolidado {
+    padding: 10px 6px;
+  }
+
+  .monitor-tabla {
+    table-layout: fixed;
+  }
+
+  .monitor-tabla th,
+  .monitor-tabla td {
+    padding: 8px 2px;
+  }
+
+  .monitor-tabla th {
+    font-size: 11px;
+  }
+
+  .monitor-tabla th:first-child,
+  .monitor-tabla td:first-child {
+    width: 72px;
+    padding-left: 4px;
+    font-size: 13px;
+  }
+}
