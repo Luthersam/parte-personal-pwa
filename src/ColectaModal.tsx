@@ -70,7 +70,7 @@ export function TarjetaPendiente({
 
       {Object.entries(nov).map(([cat, d]) => (
         <div key={cat} style={{ fontSize: 14, marginTop: 8 }}>
-          <b>{cat}</b> — OF {d.of} · SUB/MNE {d.sub} · PT/PP {d.pt} · AXP {d.axp}
+          {cat}: <b>{`${d.of}-${d.sub}-${d.pt}-${d.axp}`}</b>
           {d.nombres.length > 0 && (
             <ul style={{ margin: '2px 0 0', paddingLeft: 18 }}>
               {d.nombres.map((n, i) => (
